@@ -573,9 +573,10 @@ button {
       <select id="fRoom">
         <option value="Saal">Saal</option>
         <option value="Gemeinschaftsraum">Gemeinschaftsraum</option>
+        <option value="Küche">Küche</option>
         <option value="Park">Park</option>
         <option value="Saal,Gemeinschaftsraum">Saal + Gemeinschaftsraum</option>
-        <option value="Saal,Gemeinschaftsraum,Park">Alle Räume</option>
+        <option value="Saal,Gemeinschaftsraum,Küche,Park">Alle Räume</option>
       </select>
     </div>
     <div class="form-row">
@@ -654,8 +655,8 @@ button {
 // DATA
 // ═══════════════════════════════════════════════════════════
 
-const ROOMS = ['Saal', 'Gemeinschaftsraum', 'Park'];
-const ROOM_ICONS = { 'Saal': '🎭', 'Gemeinschaftsraum': '🤝', 'Park': '🌳' };
+const ROOMS = ['Saal', 'Gemeinschaftsraum', 'Küche', 'Park'];
+const ROOM_ICONS = { 'Saal': '🎭', 'Gemeinschaftsraum': '🤝', 'Küche': '🍳', 'Park': '🌳' };
 
 // Fixed group colours
 const GROUP_COLORS = {
@@ -664,6 +665,8 @@ const GROUP_COLORS = {
   'Thai Gemeinde':     '#d68910',
   'VBG':               '#8e44ad',
   'Araber Gemeinde':   '#c0392b',
+  'Jungschi':          '#16a085',
+  'Teens / Preteens':  '#e67e22',
 };
 
 // Built-in recurring templates (from meeting notes 23.3.26)
@@ -671,50 +674,149 @@ const GROUP_COLORS = {
 const TEMPLATES = [
   {
     id:'t1', title:'Immanuel Gemeinde',
-    rooms:['Saal','Gemeinschaftsraum'],
+    rooms:['Saal','Gemeinschaftsraum','Küche'],
     dayOfWeek:0, start:'09:00', end:'14:00',
     recurrence:'weekly',
     color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Beide Räume – So Morgen'
+    note:'Saal, Gemeinschaftsraum, Küche – So Morgen'
   },
   {
     id:'t2', title:'Immanuel Gemeinde',
-    rooms:['Saal','Gemeinschaftsraum'],
-    dayOfWeek:0, start:'18:00', end:'21:00',
+    rooms:['Saal'],
+    dayOfWeek:0, start:'19:00', end:'21:30',
     recurrence:'weekly',
     color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Beide Räume – So Abend'
+    note:'Saal – So Abend'
   },
   {
     id:'t3', title:'Immanuel Gemeinde',
-    rooms:['Saal','Gemeinschaftsraum'],
-    dayOfWeek:3, start:'19:00', end:'22:00',
+    rooms:['Saal'],
+    dayOfWeek:3, start:'19:30', end:'21:00',
     recurrence:'weekly',
     color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Beide Räume – Mi Abend'
+    note:'Saal – Mi Abend'
   },
   {
     id:'t4', title:'Koreaner',
-    rooms:['Saal'],
+    rooms:['Gemeinschaftsraum'],
     dayOfWeek:0, start:'14:30', end:'18:00',
     recurrence:'weekly',
     color: GROUP_COLORS['Koreaner'],
-    note:'Saal (oben) · 440 CHF/Mt · 3. So mit Essen'
+    note:'Gemeinschaftsraum · 440 CHF/Mt · 3. So mit Essen'
   },
   {
     id:'t5', title:'VBG',
-    rooms:['Saal'],
-    dayOfWeek:5, start:'19:00', end:'22:00',
+    rooms:['Gemeinschaftsraum','Küche'],
+    dayOfWeek:5, start:'17:00', end:'22:00',
     recurrence:'monthly-1',
     color: GROUP_COLORS['VBG'],
-    note:'1. Freitag im Monat · Saal · 50 CHF'
+    note:'1. Freitag im Monat · Gemeinschaftsraum + Küche · 50 CHF'
+  },
+  // 1. Samstag im Monat – ab August 2026
+  {
+    id:'t6', title:'Teens / Preteens',
+    rooms:['Saal','Gemeinschaftsraum','Küche','Park'],
+    dayOfWeek:6, start:'18:00', end:'22:00',
+    recurrence:'monthly-1',
+    color:'#e67e22',
+    note:'1. Samstag im Monat · alle Räume'
+  },
+  // 3. Samstag im Monat – ab August 2026
+  {
+    id:'t7', title:'Teens / Preteens',
+    rooms:['Saal','Gemeinschaftsraum','Küche','Park'],
+    dayOfWeek:6, start:'18:00', end:'22:00',
+    recurrence:'monthly-3',
+    color:'#e67e22',
+    note:'3. Samstag im Monat · alle Räume'
   },
   // Thai: 6x/Jahr – specific dates must be added manually as one-off events
   // Araber Gemeinde: unregelmässig – add manually
 ];
 
-// Custom events – loaded from Firestore (or localStorage fallback for local testing)
+// All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
+const SEED_VERSION = '7'; // bump this when seed data changes to force re-seed
+
+// Thai Gemeinde specific dates 2026 (Gemeinschaftsraum + Küche, 10:00–17:00)
+function buildThaiEvents() {
+  const dates = [
+    '2026-02-21','2026-03-21','2026-04-18',
+    '2026-09-19','2026-10-10','2026-11-14','2026-12-12'
+  ];
+  return dates.map(d => ({
+    id: `thai_${d}`,
+    title: 'Thai Gemeinde',
+    room: 'Gemeinschaftsraum,Küche',
+    start: '10:00', end: '17:00',
+    date: d,
+    recurrence: 'none',
+    color: GROUP_COLORS['Thai Gemeinde'],
+    note: 'Samstag · kein Vertrag',
+    price: '',
+    exceptions: []
+  }));
+}
+
+// Jungschi specific dates (Park, 12:00–17:00)
+function buildJungschiEvents() {
+  const JUNGSCHI_COLOR = '#16a085';
+  const dates = [
+    // 2027
+    '2027-01-16','2027-01-30','2027-02-27','2027-03-13','2027-03-27',
+    '2027-04-03','2027-05-01','2027-05-15','2027-05-29','2027-06-12','2027-06-26',
+    '2027-08-21','2027-09-04','2027-09-18','2027-10-23',
+    '2027-11-06','2027-11-20','2027-12-04','2027-12-18',
+    // 2028
+    '2028-01-15','2028-01-29','2028-02-26','2028-03-11','2028-03-25',
+    '2028-05-06','2028-05-20','2028-06-03','2028-06-17','2028-07-01',
+    '2028-08-19','2028-09-02','2028-09-16','2028-10-21',
+    '2028-11-04','2028-11-18','2028-12-02','2028-12-16',
+    // 2029
+    '2029-01-20','2029-02-17','2029-03-03','2029-03-17','2029-03-31',
+    '2029-04-28','2029-05-12','2029-05-26','2029-06-09','2029-06-23',
+    '2029-08-18','2029-09-01','2029-09-15','2029-10-20',
+    '2029-11-03','2029-11-17','2029-12-01','2029-12-15',
+  ];
+  const evs = dates.map((d, i) => ({
+    id: `jungschi_${d}`,
+    title: 'Jungschi',
+    room: 'Saal',
+    start: '12:00', end: '17:00',
+    date: d,
+    recurrence: 'none',
+    color: JUNGSCHI_COLOR,
+    note: '',
+    price: '',
+    exceptions: []
+  }));
+  return evs;
+}
+
+// Convert TEMPLATES to Firestore-compatible format
+function buildSeedEvents() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const templateEvs = TEMPLATES.map(t => {
+    // Teens/Preteens start August 2026 — use fixed base dates
+    if (t.id === 't6') return { ...t, id:'t6', room: t.rooms.join(','), date:'2026-08-01', price:'', exceptions:[], rooms:undefined };
+    if (t.id === 't7') return { ...t, id:'t7', room: t.rooms.join(','), date:'2026-08-15', price:'', exceptions:[], rooms:undefined };
+    const d = new Date(today);
+    while (d.getDay() !== t.dayOfWeek) d.setDate(d.getDate() - 1);
+    return {
+      id: t.id,
+      title: t.title,
+      room: t.rooms.join(','),
+      start: t.start, end: t.end,
+      date: isoDate(d),
+      recurrence: t.recurrence,
+      color: t.color,
+      note: t.note || '',
+      price: '',
+      exceptions: []
+    };
+  });
+  return [...templateEvs, ...buildThaiEvents(), ...buildJungschiEvents()];
+}
 
 let editingId   = null;
 let editingDate = null;
@@ -725,7 +827,7 @@ let currentDate = new Date(); currentDate.setHours(0,0,0,0);
 // HELPERS
 // ═══════════════════════════════════════════════════════════
 
-const isoDate   = d => d.toISOString().slice(0,10);
+const isoDate   = d => { const p = n => String(n).padStart(2,'0'); return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()); };
 const parseDate = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
 const addDays   = (d,n) => { const r=new Date(d); r.setDate(r.getDate()+n); return r; };
 
@@ -762,8 +864,9 @@ function templateOccursOn(t, date) {
 
 function customOccursOn(ev, date) {
   const ds = isoDate(date);
-  // Check exceptions (single-occurrence deletions)
   if (ev.exceptions && ev.exceptions.includes(ds)) return false;
+  // Recurring events never show before their base/start date
+  if (ev.recurrence !== 'none' && ds < ev.date) return false;
   if (ev.recurrence === 'none') return ev.date === ds;
   if (ev.recurrence === 'weekly') return date.getDay() === parseDate(ev.date).getDay();
   if (ev.recurrence.startsWith('monthly-')) {
@@ -776,23 +879,17 @@ function customOccursOn(ev, date) {
 }
 
 function getEventsForCell(date, room) {
-  const out = [];
-  for (const t of TEMPLATES)
-    if (t.rooms.includes(room) && templateOccursOn(t, date))
-      out.push({ ...t, isTemplate: true });
-  for (const ev of customEvents) {
-    const rooms = ev.room.split(',');
-    if (rooms.includes(room) && customOccursOn(ev, date))
-      out.push({ ...ev, isTemplate: false });
-  }
-  return out;
+  return customEvents.filter(ev => {
+    const rooms = ev.room.split(',').map(r => r.trim());
+    return rooms.includes(room) && customOccursOn(ev, date);
+  });
 }
 
 function getAllEventsForDate(date) {
   const seen = new Set(), out = [];
   for (const room of ROOMS)
     for (const ev of getEventsForCell(date, room)) {
-      const key = (ev.id||ev.title) + '|' + room;
+      const key = ev.id + '|' + room;
       if (!seen.has(key)) { seen.add(key); out.push({ ...ev, room }); }
     }
   return out;
@@ -817,7 +914,7 @@ function renderLegend() {
 // ═══════════════════════════════════════════════════════════
 
 function chipHtml(ev, small = false) {
-  const onclick = ev.isTemplate ? '' : `openEditEvent('${ev.id}',event)`;
+  const onclick = `openEditEvent('${ev.id}',event)`;
   const noteHtml = (!small && ev.note) ? `<div class="chip-note">${ev.note}</div>` : '';
   const cls = small ? 'month-chip' : 'event-chip';
   return `<div class="${cls}" style="background:${ev.color}" title="${ev.title}${ev.note?' · '+ev.note:''}" onclick="${onclick}">
@@ -1138,12 +1235,45 @@ const FS_COLLECTION = 'belegung_events';
 async function loadEvents() {
   if (!window._fbDb) return;
   try {
+    // Check seed version doc
+    const vSnap = await window._fbGetDocs(
+      window._fbCol(window._fbDb, '_meta')
+    );
+    const vDoc = vSnap.docs.find(d => d.id === 'seed');
+    const currentVer = vDoc?.data()?.version;
+
     const snap = await window._fbGetDocs(window._fbCol(window._fbDb, FS_COLLECTION));
-    customEvents = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+
+    if (snap.empty || currentVer !== SEED_VERSION) {
+      // Delete old seeded events (keep user-added ones with id starting 'c_')
+      for (const d of snap.docs) {
+        if (!d.id.startsWith('c_')) {
+          await window._fbDeleteDoc(window._fbDoc(window._fbDb, FS_COLLECTION, d.id));
+        }
+      }
+      // Write fresh seed events
+      const seeds = buildSeedEvents();
+      for (const ev of seeds)
+        await window._fbSetDoc(window._fbDoc(window._fbDb, FS_COLLECTION, ev.id), ev);
+      // Save version
+      await window._fbSetDoc(window._fbDoc(window._fbDb, '_meta', 'seed'), { version: SEED_VERSION });
+      // Reload all (includes user-added c_ events that survived)
+      const fresh = await window._fbGetDocs(window._fbCol(window._fbDb, FS_COLLECTION));
+      customEvents = fresh.docs.map(d => ({ ...d.data(), id: d.id }));
+    } else {
+      customEvents = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    }
   } catch(e) {
     console.warn('Firestore loadEvents:', e);
-    // Fallback to localStorage
-    try { customEvents = JSON.parse(localStorage.getItem('belegung_v2') || '[]'); } catch(_) {}
+    const stored = localStorage.getItem('belegung_v2');
+    const ver = localStorage.getItem('belegung_seed_ver');
+    if (!stored || ver !== SEED_VERSION) {
+      customEvents = buildSeedEvents();
+      localStorage.setItem('belegung_v2', JSON.stringify(customEvents));
+      localStorage.setItem('belegung_seed_ver', SEED_VERSION);
+    } else {
+      customEvents = JSON.parse(stored);
+    }
   }
 }
 
@@ -1201,9 +1331,17 @@ async function doLogout() {
 // INIT (render called by Firebase onAuthStateChanged)
 // ═══════════════════════════════════════════════════════════
 
-// Fallback for local file:// testing (Firebase module runs async, may not init in time)
+// Fallback for local file:// testing
 if (window.location.protocol === 'file:') {
-  try { customEvents = JSON.parse(localStorage.getItem('belegung_v2') || '[]'); } catch(_) {}
+  const stored = localStorage.getItem('belegung_v2');
+  const ver    = localStorage.getItem('belegung_seed_ver');
+  if (!stored || ver !== SEED_VERSION) {
+    customEvents = buildSeedEvents();
+    localStorage.setItem('belegung_v2', JSON.stringify(customEvents));
+    localStorage.setItem('belegung_seed_ver', SEED_VERSION);
+  } else {
+    try { customEvents = JSON.parse(stored); } catch(_) { customEvents = buildSeedEvents(); }
+  }
   document.getElementById('loginOverlay').style.display = 'none';
   document.getElementById('appShell').style.display     = 'block';
   render();
