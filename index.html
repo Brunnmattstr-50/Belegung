@@ -747,21 +747,14 @@ const TEMPLATES = [
     color: GROUP_COLORS['Koreaner'],
     note:'Gemeinschaftsraum · 440 CHF/Mt · 3. So mit Essen'
   },
-  {
-    id:'t5', title:'VBG',
-    rooms:['Gemeinschaftsraum','Küche'],
-    dayOfWeek:5, start:'17:00', end:'22:00',
-    recurrence:'monthly-1',
-    color: GROUP_COLORS['VBG'],
-    note:'1. Freitag im Monat · Gemeinschaftsraum + Küche · 50 CHF'
-  },
+  // VBG: siehe buildVbgEvents() unten (feste Daten statt Endlos-Serie)
   // Thai: 6x/Jahr – specific dates must be added manually as one-off events
   // Araber Gemeinde & Zsuzsanne Falvai: siehe buildAraberEvents() / buildZsuzsanneEvents() unten
 ];
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '14'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '15'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
@@ -823,6 +816,31 @@ function buildZsuzsanneEvents() {
       note:'Reservationsbestätigung · Pauschale CHF 180.– (korrigiert von 14–18 auf 12–18)', price:'', exceptions:[]
     }
   ];
+}
+
+// VBG – feste Daten (Gemeinschaftsraum + Küche, Fr 17:00–22:00, 50 CHF)
+// 2026: jeder 1. Freitag · 2027: nur die 8 Abende laut VBG-Mail vom 14.10.26 · ab 2028: keine Termine
+function buildVbgEvents() {
+  const dates = [
+    // 2026
+    '2026-01-02','2026-02-06','2026-03-06','2026-04-03','2026-05-01','2026-06-05',
+    '2026-07-03','2026-08-07','2026-09-04','2026-10-02','2026-11-06','2026-12-04',
+    // 2027
+    '2027-02-05','2027-03-05','2027-04-02','2027-06-04',
+    '2027-09-03','2027-10-01','2027-11-05','2027-12-03',
+  ];
+  return dates.map(d => ({
+    id: `vbg_${d}`,
+    title: 'VBG',
+    room: 'Gemeinschaftsraum,Küche',
+    start: '17:00', end: '22:00',
+    date: d,
+    recurrence: 'none',
+    color: GROUP_COLORS['VBG'],
+    note: 'Gemeinschaftsraum + Küche · 50 CHF',
+    price: '',
+    exceptions: []
+  }));
 }
 
 // Thai Gemeinde specific dates 2026 (Gemeinschaftsraum + Küche, 10:00–17:00)
@@ -922,7 +940,7 @@ function buildSeedEvents() {
       exceptions: []
     };
   });
-  return [...templateEvs, ...buildAraberEvents(), ...buildZsuzsanneEvents(), ...buildThaiEvents(), ...buildJungschiEvents(), ...buildTeensEvents()];
+  return [...templateEvs, ...buildVbgEvents(), ...buildAraberEvents(), ...buildZsuzsanneEvents(), ...buildThaiEvents(), ...buildJungschiEvents(), ...buildTeensEvents()];
 }
 
 let editingId   = null;
