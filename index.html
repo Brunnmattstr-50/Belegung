@@ -755,7 +755,7 @@ const TEMPLATES = [
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '15'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '16'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
@@ -852,11 +852,14 @@ function buildVbgEvents() {
   }));
 }
 
-// Thai Gemeinde specific dates 2026 (Gemeinschaftsraum + Küche, 10:00–17:00)
+// Thai Gemeinde specific dates 2026/2027 (Gemeinschaftsraum + Küche, 10:00–17:00)
 function buildThaiEvents() {
   const dates = [
     '2026-02-21','2026-03-21','2026-04-18',
-    '2026-09-19','2026-10-10','2026-11-14','2026-12-12'
+    '2026-09-19','2026-10-10','2026-11-14','2026-12-12',
+    // 2027 (von Ivan mitgeteilt 17.11.26)
+    '2027-01-23','2027-02-20','2027-04-17',
+    '2027-07-17','2027-10-16','2027-12-11'
   ];
   return dates.map(d => ({
     id: `thai_${d}`,
