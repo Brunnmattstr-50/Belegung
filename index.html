@@ -725,12 +725,21 @@ const TEMPLATES = [
     note:'Saal, Gemeinschaftsraum, Küche – So Morgen'
   },
   {
+    // So Abend nur am 2. und 4. Sonntag des Kalendermonats (Ivan, 27.11.26)
     id:'t2', title:'Immanuel Gemeinde',
     rooms:['Saal'],
     dayOfWeek:0, start:'19:00', end:'21:30',
-    recurrence:'weekly',
+    recurrence:'monthly-2',
     color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Saal – So Abend'
+    note:'Saal – So Abend (2. Sonntag)'
+  },
+  {
+    id:'t2b', title:'Immanuel Gemeinde',
+    rooms:['Saal'],
+    dayOfWeek:0, start:'19:00', end:'21:30',
+    recurrence:'monthly-4',
+    color: GROUP_COLORS['Immanuel Gemeinde'],
+    note:'Saal – So Abend (4. Sonntag)'
   },
   {
     id:'t3', title:'Immanuel Gemeinde',
@@ -755,7 +764,7 @@ const TEMPLATES = [
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '16'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '17'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
