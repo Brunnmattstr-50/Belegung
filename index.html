@@ -724,23 +724,7 @@ const TEMPLATES = [
     color: GROUP_COLORS['Immanuel Gemeinde'],
     note:'Saal, Gemeinschaftsraum, Küche – So Morgen'
   },
-  {
-    // So Abend nur am 2. und 4. Sonntag des Kalendermonats (Ivan, 27.11.26)
-    id:'t2', title:'Immanuel Gemeinde',
-    rooms:['Saal'],
-    dayOfWeek:0, start:'19:00', end:'21:30',
-    recurrence:'monthly-2',
-    color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Saal – So Abend (2. Sonntag)'
-  },
-  {
-    id:'t2b', title:'Immanuel Gemeinde',
-    rooms:['Saal'],
-    dayOfWeek:0, start:'19:00', end:'21:30',
-    recurrence:'monthly-4',
-    color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Saal – So Abend (4. Sonntag)'
-  },
+  // t2 So Abend: siehe buildImmanuelAbendEvents() (feste Daten, 2. + 4. Sonntag)
   {
     id:'t3', title:'Immanuel Gemeinde',
     rooms:['Saal'],
@@ -764,7 +748,7 @@ const TEMPLATES = [
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '17'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '18'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
@@ -858,6 +842,22 @@ function buildVbgEvents() {
     note: 'Gemeinschaftsraum + Küche · 50 CHF',
     price: '',
     exceptions: []
+  }));
+}
+
+// Immanuel Gemeinde So Abend – nur 2. und 4. Sonntag im Kalendermonat (Ivan, 27./28.11.26), Saal 19:00–21:30
+function buildImmanuelAbendEvents() {
+  const dates = [
+    '2026-12-13','2026-12-27',
+    '2027-01-10','2027-01-24','2027-02-14','2027-02-28','2027-03-14','2027-03-28',
+    '2027-04-11','2027-04-25','2027-05-09','2027-05-23','2027-06-13','2027-06-27',
+    '2027-07-11','2027-07-25','2027-08-08','2027-08-22','2027-09-12','2027-09-26',
+    '2027-10-10','2027-10-24','2027-11-14','2027-11-28','2027-12-12','2027-12-26'
+  ];
+  return dates.map(d => ({
+    id: `immanuel_abend_${d}`, title: 'Immanuel Gemeinde', room: 'Saal',
+    start: '19:00', end: '21:30', date: d, recurrence: 'none',
+    color: GROUP_COLORS['Immanuel Gemeinde'], note: 'Saal – So Abend', price: '', exceptions: []
   }));
 }
 
@@ -961,7 +961,7 @@ function buildSeedEvents() {
       exceptions: []
     };
   });
-  return [...templateEvs, ...buildVbgEvents(), ...buildAraberEvents(), ...buildZsuzsanneEvents(), ...buildThaiEvents(), ...buildJungschiEvents(), ...buildTeensEvents()];
+  return [...templateEvs, ...buildVbgEvents(), ...buildAraberEvents(), ...buildZsuzsanneEvents(), ...buildThaiEvents(), ...buildImmanuelAbendEvents(), ...buildJungschiEvents(), ...buildTeensEvents()];
 }
 
 let editingId   = null;
