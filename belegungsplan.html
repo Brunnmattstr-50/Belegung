@@ -746,15 +746,8 @@ let groupContacts = {};
 // Default contacts (Stand 19.8.26, von Ivan mitgeteilt). Diese füllen nur Lücken – ein Kontakt,
 // den jemand über das Kontakte-Panel bearbeitet und speichert (Firestore/localStorage), überschreibt
 // den jeweiligen Default dauerhaft (siehe Merge in loadExtras()).
-const DEFAULT_CONTACTS = {
-  'Araber Gemeinde':            { group:'Araber Gemeinde',            contact:'Ekramy Awed',    email:'',   phone:'' },
-  'Jungschi':                   { group:'Jungschi',                   contact:'Alex Ruf',       email:'',       phone:'' },
-  'Thai Gemeinde':               { group:'Thai Gemeinde',              contact:'Bee Thevoz',     email:'', phone:'' },
-  'Immanuel Gemeinde':           { group:'Immanuel Gemeinde',          contact:'Christian Schmid', email:'',  phone:'' },
-  'Zsuzsanne Falvai':            { group:'Zsuzsanne Falvai',           contact:'Zsuzsanna Falvai (Geigenunterricht)', email:'', phone:'' },
-  'Zsuzsanne Falvai (Übung)':    { group:'Zsuzsanne Falvai (Übung)',   contact:'Zsuzsanna Falvai (Geigenunterricht)', email:'', phone:'' },
-  'Zsuzsanne Falvai (Konzert)':  { group:'Zsuzsanne Falvai (Konzert)', contact:'Zsuzsanna Falvai (Geigenunterricht)', email:'', phone:'' },
-};
+// Kontaktdaten liegen nur noch in Firestore (belegung_contacts, hinter dem Login) – nicht im öffentlichen Code.
+const DEFAULT_CONTACTS = {};
 
 // Araber Gemeinde – Terminplan 2026 (Flyer Pastor Ekram Yawed, 13:00–18:00, Saal+Gemeinschaftsraum+Küche)
 function buildAraberEvents() {
