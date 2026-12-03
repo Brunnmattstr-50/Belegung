@@ -489,6 +489,13 @@ button {
   header { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .event-chip, .month-chip { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+.ctx-menu { position: fixed; z-index: 3000; background: #fff; border: 1px solid #ddd; border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 4px; min-width: 210px; font-size: .85rem; display: none; }
+.ctx-menu.open { display: block; }
+.ctx-item { padding: 8px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.ctx-item:hover { background: #f0f4fa; }
+.ctx-item.disabled { color: #bbb; cursor: default; background: none; }
+.ctx-sep { height: 1px; background: #eee; margin: 4px 2px; }
 </style>
 
 </head>
@@ -596,9 +603,15 @@ button {
         <input type="time" id="fEnd" value="12:00">
       </div>
     </div>
-    <div class="form-group">
-      <label>Datum</label>
-      <input type="date" id="fDate" onchange="updateRecurrenceHint()">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Datum</label>
+        <input type="date" id="fDate" onchange="updateRecurrenceHint()">
+      </div>
+      <div class="form-group" id="endDateGroup">
+        <label>Bis Datum <span style="font-weight:400;color:#999">(mehrtägig, optional)</span></label>
+        <input type="date" id="fEndDate" onchange="updateRecurrenceHint()">
+      </div>
     </div>
     <div class="form-group">
       <label>Wiederholung</label>
@@ -998,7 +1011,11 @@ function customOccursOn(ev, date) {
   if (ev.exceptions && ev.exceptions.includes(ds)) return false;
   // Recurring events never show before their base/start date
   if (ev.recurrence !== 'none' && ds < ev.date) return false;
-  if (ev.recurrence === 'none') return ev.date === ds;
+  if (ev.recurrence === 'none') {
+    // Mehrtägig: jeden Tag von date bis endDate (gleiche Zeiten)
+    if (ev.endDate && ev.endDate > ev.date) return ds >= ev.date && ds <= ev.endDate;
+    return ev.date === ds;
+  }
   if (ev.recurrence === 'weekly') return date.getDay() === parseDate(ev.date).getDay();
   if (ev.recurrence.startsWith('monthly-')) {
     const n = +ev.recurrence.split('-')[1];
@@ -1394,8 +1411,10 @@ function chipHtml(ev, small = false) {
   const onclick = `openEditEvent('${ev.id}',event)`;
   const noteHtml = (!small && ev.note) ? `<div class="chip-note">${ev.note}</div>` : '';
   const cls = small ? 'month-chip' : 'event-chip';
-  return `<div class="${cls}" style="background:${ev.color}" title="${ev.title}${ev.note?' · '+ev.note:''}" onclick="${onclick}">
-    ${small ? ev.title.split(' ')[0] : `<div>${ev.title}</div><div class="chip-time">${ev.start}–${ev.end}</div>${noteHtml}`}
+  const multi = ev.recurrence === 'none' && ev.endDate && ev.endDate > ev.date;
+  const bis = multi ? ` · bis ${parseDate(ev.endDate).getDate()}.${parseDate(ev.endDate).getMonth()+1}.` : '';
+  return `<div class="${cls}" data-id="${ev.id}" style="background:${ev.color}" title="${ev.title}${bis}${ev.note?' · '+ev.note:''} (Rechtsklick: kopieren)" onclick="${onclick}">
+    ${small ? ev.title.split(' ')[0] : `<div>${ev.title}${multi ? ' 📆' : ''}</div><div class="chip-time">${ev.start}–${ev.end}${bis}</div>${noteHtml}`}
   </div>`;
 }
 
@@ -1423,7 +1442,7 @@ function renderWeek() {
       const isWkEnd  = i >= 5;
       const evs      = getEventsForCell(d, room);
       const ds       = isoDate(d);
-      html += `<div class="day-cell${isToday?' today-col':isWkEnd?' weekend-col':''}" data-date="${ds}" onclick="openAddEvent('${ds}','${room}',event)">`;
+      html += `<div class="day-cell${isToday?' today-col':isWkEnd?' weekend-col':''}" data-date="${ds}" data-room="${room}" onclick="openAddEvent('${ds}','${room}',event)">`;
       evs.forEach(ev => html += chipHtml(ev));
       html += `<div class="add-hint">＋ Termin</div></div>`;
     });
@@ -1516,6 +1535,15 @@ function updateRecurrenceHint() {
   const rec  = document.getElementById('fRecurrence').value;
   const ds   = document.getElementById('fDate').value;
   const hint = document.getElementById('recurrenceHint');
+  const endGrp = document.getElementById('endDateGroup');
+  if (endGrp) endGrp.style.display = rec === 'none' ? '' : 'none';
+  const ed = document.getElementById('fEndDate').value;
+  if (rec === 'none' && ds && ed && ed > ds) {
+    const n = Math.round((parseDate(ed) - parseDate(ds)) / 86400000) + 1;
+    hint.textContent = `📆 ${n} Tage, jeden Tag zur gleichen Zeit`;
+    return;
+  }
+  if (rec === 'none' && ds && ed && ed < ds) { hint.textContent = '⚠️ «Bis Datum» liegt vor dem Startdatum'; return; }
   if (!ds || rec === 'none') { hint.textContent = ''; return; }
   const d   = parseDate(ds);
   const dow = DOW_DE[d.getDay()];
@@ -1537,6 +1565,7 @@ function openAddEvent(dateStr, room, e) {
   document.getElementById('fStart').value    = '09:00';
   document.getElementById('fEnd').value      = '12:00';
   document.getElementById('fDate').value     = dateStr || isoDate(new Date());
+  document.getElementById('fEndDate').value  = '';
   document.getElementById('fRecurrence').value = 'none';
   document.getElementById('fColor').value    = '#3498db';
   document.getElementById('fNote').value     = '';
@@ -1559,6 +1588,7 @@ function openEditEvent(id, e) {
   document.getElementById('fStart').value      = ev.start;
   document.getElementById('fEnd').value        = ev.end;
   document.getElementById('fDate').value       = ev.date;
+  document.getElementById('fEndDate').value    = ev.endDate || '';
   document.getElementById('fRecurrence').value = ev.recurrence;
   document.getElementById('fColor').value      = ev.color;
   document.getElementById('fNote').value       = ev.note  || '';
@@ -1585,12 +1615,18 @@ async function saveEvent() {
     start:      document.getElementById('fStart').value,
     end:        document.getElementById('fEnd').value,
     date:       document.getElementById('fDate').value,
+    endDate:    '',
     recurrence: document.getElementById('fRecurrence').value,
     color:      document.getElementById('fColor').value,
     note:       document.getElementById('fNote').value.trim(),
     price:      document.getElementById('fPrice').value.trim(),
     exceptions: editingId ? (customEvents.find(x=>x.id===editingId)?.exceptions||[]) : [],
   };
+  const ed = document.getElementById('fEndDate').value;
+  if (ev.recurrence === 'none' && ed) {
+    if (ed < ev.date) { showToast('⚠️ «Bis Datum» liegt vor dem Startdatum'); return; }
+    if (ed > ev.date) ev.endDate = ed;
+  }
   if (editingId) {
     const idx = customEvents.findIndex(x => x.id === editingId);
     if (idx >= 0) customEvents[idx] = ev; else customEvents.push(ev);
@@ -1605,11 +1641,14 @@ async function saveEvent() {
 function deleteEvent() {
   const ev = customEvents.find(x => x.id === editingId);
   if (!ev) return;
-  if (ev.recurrence !== 'none') {
+  const multiDay = ev.recurrence === 'none' && ev.endDate && ev.endDate > ev.date;
+  if (ev.recurrence !== 'none' || multiDay) {
     // Show choice dialog
     closeModal();
     const desc = document.getElementById('delDesc');
-    desc.textContent = `"${ev.title}" ist ein wiederkehrender Termin. Was möchtest du löschen?`;
+    desc.textContent = multiDay
+      ? `"${ev.title}" dauert mehrere Tage. Was möchtest du löschen?`
+      : `"${ev.title}" ist ein wiederkehrender Termin. Was möchtest du löschen?`;
     document.getElementById('delDialog').classList.add('open');
   } else {
     // Single event – delete directly
@@ -1686,6 +1725,72 @@ function sendEmail() {
 // TOAST
 // ═══════════════════════════════════════════════════════════
 
+// ═══════════════════════════════════════════════════════════
+// RECHTSKLICK: KOPIEREN / EINFÜGEN / DUPLIZIEREN
+// ═══════════════════════════════════════════════════════════
+let copiedEvent = null;
+function closeCtx() { const m = document.getElementById('ctxMenu'); if (m) m.classList.remove('open'); }
+function openCtx(x, y, items) {
+  let m = document.getElementById('ctxMenu');
+  if (!m) { m = document.createElement('div'); m.id = 'ctxMenu'; m.className = 'ctx-menu'; document.body.appendChild(m); }
+  m.innerHTML = '';
+  for (const it of items) {
+    if (it === '-') { const sep = document.createElement('div'); sep.className = 'ctx-sep'; m.appendChild(sep); continue; }
+    const d = document.createElement('div');
+    d.className = 'ctx-item' + (it.disabled ? ' disabled' : '');
+    d.textContent = it.label;
+    if (!it.disabled) d.onclick = () => { closeCtx(); it.action(); };
+    m.appendChild(d);
+  }
+  m.classList.add('open');
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
+  m.style.top  = Math.min(y, window.innerHeight - r.height - 8) + 'px';
+}
+async function pasteEventAt(dateStr, room) {
+  if (!copiedEvent) return;
+  const src = copiedEvent;
+  const singleRoom = !src.room.includes(',');
+  const ev = { ...src, id: 'c_' + Date.now(), date: dateStr, recurrence: 'none', exceptions: [], endDate: '' };
+  if (room && singleRoom) ev.room = room;
+  if (src.endDate && src.endDate > src.date) {
+    const len = Math.round((parseDate(src.endDate) - parseDate(src.date)) / 86400000);
+    ev.endDate = isoDate(addDays(parseDate(dateStr), len));
+  }
+  customEvents.push(ev);
+  await persistEvent(ev);
+  render();
+  showToast(`📋 "${ev.title}" eingefügt am ${parseDate(dateStr).getDate()}.${parseDate(dateStr).getMonth()+1}.`);
+}
+document.addEventListener('contextmenu', e => {
+  const cal = document.getElementById('calendar');
+  if (!cal || !cal.contains(e.target)) return;
+  let cell = e.target; while (cell && cell !== cal && !cell.dataset.date) cell = cell.parentElement;
+  const dateStr = cell && cell.dataset ? cell.dataset.date : null;
+  const room = cell && cell.dataset ? cell.dataset.room || null : null;
+  const chip = e.target.closest('[data-id]');
+  const items = [];
+  if (chip) {
+    const ev = customEvents.find(x => x.id === chip.dataset.id);
+    if (!ev) return;
+    items.push({ label: '📋 Kopieren', action: () => { copiedEvent = { ...ev }; showToast(`📋 "${ev.title}" kopiert – Rechtsklick auf ein Feld → Einfügen`); } });
+    if (dateStr) items.push({ label: '⧉ Duplizieren (nächste Woche)', action: () => { copiedEvent = { ...ev }; pasteEventAt(isoDate(addDays(parseDate(dateStr), 7)), room); } });
+    items.push({ label: '✏️ Bearbeiten', action: () => openEditEvent(ev.id, { target: chip, stopPropagation() {} }) });
+  }
+  if (dateStr) {
+    if (items.length) items.push('-');
+    items.push(copiedEvent
+      ? { label: `📌 «${copiedEvent.title}» hier einfügen`, action: () => pasteEventAt(dateStr, room) }
+      : { label: '📌 Einfügen (zuerst einen Termin kopieren)', disabled: true });
+    items.push({ label: '＋ Neuer Termin', action: () => openAddEvent(dateStr, room || 'Saal') });
+  }
+  if (!items.length) return;
+  e.preventDefault();
+  openCtx(e.clientX, e.clientY, items);
+});
+document.addEventListener('click', closeCtx);
+document.addEventListener('scroll', closeCtx, true);
+
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -1698,7 +1803,7 @@ function showToast(msg) {
 // ═══════════════════════════════════════════════════════════
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeModal(); closeDelDialog(); closeContactsModal(); }
+  if (e.key === 'Escape') { closeCtx(); closeModal(); closeDelDialog(); closeContactsModal(); }
   if (e.key === 'ArrowLeft'  && !document.getElementById('modalOverlay').classList.contains('open')) navigate(-1);
   if (e.key === 'ArrowRight' && !document.getElementById('modalOverlay').classList.contains('open')) navigate(1);
 });
