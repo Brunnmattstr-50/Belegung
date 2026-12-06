@@ -737,11 +737,19 @@ const GROUP_COLORS = {
 const TEMPLATES = [
   {
     id:'t1', title:'Immanuel Gemeinde',
-    rooms:['Saal','Gemeinschaftsraum','Küche'],
+    rooms:['Saal'],
+    dayOfWeek:0, start:'10:30', end:'12:15',
+    recurrence:'weekly',
+    color: GROUP_COLORS['Immanuel Gemeinde'],
+    note:'Saal – So Morgen (Gottesdienst)'
+  },
+  {
+    id:'t1b', title:'Immanuel Gemeinde',
+    rooms:['Gemeinschaftsraum','Küche'],
     dayOfWeek:0, start:'10:30', end:'14:00',
     recurrence:'weekly',
     color: GROUP_COLORS['Immanuel Gemeinde'],
-    note:'Saal, Gemeinschaftsraum, Küche – So Morgen'
+    note:'Gemeinschaftsraum, Küche – So Morgen'
   },
   // t2 So Abend: siehe buildImmanuelAbendEvents() (feste Daten, 2. + 4. Sonntag)
   {
@@ -775,7 +783,7 @@ const TEMPLATES = [
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '19'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '20'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
