@@ -738,7 +738,7 @@ const TEMPLATES = [
   {
     id:'t1', title:'Immanuel Gemeinde',
     rooms:['Saal','Gemeinschaftsraum','Küche'],
-    dayOfWeek:0, start:'09:00', end:'14:00',
+    dayOfWeek:0, start:'10:30', end:'14:00',
     recurrence:'weekly',
     color: GROUP_COLORS['Immanuel Gemeinde'],
     note:'Saal, Gemeinschaftsraum, Küche – So Morgen'
@@ -760,6 +760,14 @@ const TEMPLATES = [
     color: GROUP_COLORS['Koreaner'],
     note:'Gemeinschaftsraum · 440 CHF/Mt · 3. So mit Essen'
   },
+  {
+    id:'t5', title:'Koreaner',
+    rooms:['Saal'],
+    dayOfWeek:0, start:'15:00', end:'17:30',
+    recurrence:'weekly',
+    color: GROUP_COLORS['Koreaner'],
+    note:'Saal – So Nachmittag'
+  },
   // VBG: siehe buildVbgEvents() unten (feste Daten statt Endlos-Serie)
   // Thai: 6x/Jahr – specific dates must be added manually as one-off events
   // Araber Gemeinde & Zsuzsanne Falvai: siehe buildAraberEvents() / buildZsuzsanneEvents() unten
@@ -767,7 +775,7 @@ const TEMPLATES = [
 
 // All events – seeded from TEMPLATES into Firestore on first load, then editable
 let customEvents = [];
-const SEED_VERSION = '18'; // bump this when seed data changes to force re-seed
+const SEED_VERSION = '19'; // bump this when seed data changes to force re-seed
 
 // Group names hidden from the top legend (data/events stay intact, just decluttered)
 let hiddenGroups = [];
