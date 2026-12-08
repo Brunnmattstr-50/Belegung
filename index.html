@@ -11,7 +11,7 @@
            onAuthStateChanged, signOut }                  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getFirestore, collection, getDocs,
            doc, setDoc, deleteDoc, updateDoc,
-           arrayUnion }                                   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+           arrayUnion, query, where }                                   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // ─────────────────────────────────────────────────────────────
   // 🔧 FIREBASE KONFIGURATION – hier deine Werte eintragen
@@ -43,6 +43,8 @@
   window._fbDeleteDoc = deleteDoc;
   window._fbUpdateDoc = updateDoc;
   window._fbArrayUnion= arrayUnion;
+  window._fbQuery     = query;
+  window._fbWhere     = where;
 
   // Watch auth state → load events and render
   onAuthStateChanged(auth, async user => {
@@ -556,17 +558,18 @@ button {
     <div class="action-group">
       <input id="searchBox" type="search" placeholder="Suchen..." autocomplete="off" oninput="doSearch(this.value)" onblur="setTimeout(function(){var p=document.getElementById('searchResults');if(p)p.style.display='none';},200)" style="padding:6px 10px;border-radius:8px;border:1px solid #b9c2cc;font-size:0.9rem;min-width:170px;margin-right:6px">
       <button class="action-btn" onclick="window.print()" title="Drucken / Als PDF speichern">🖨️ Drucken</button>
-      <button class="action-btn" onclick="sendEmail()"    title="Aktuellen Plan mailen">📧 Mailen</button>
-      <button class="action-btn" onclick="openContactsModal()" title="Kontakte &amp; Gruppen verwalten">👤 Kontakte</button>
-      <button class="action-btn" onclick="openNotesModal()" title="Notizen &amp; mündliche Vereinbarungen">📝 Notizen</button>
+      <button class="action-btn nur-team" onclick="sendEmail()"    title="Aktuellen Plan mailen">📧 Mailen</button>
+      <button class="action-btn nur-team" onclick="openContactsModal()" title="Kontakte &amp; Gruppen verwalten">👤 Kontakte</button>
+      <button class="action-btn nur-team" onclick="openNotesModal()" title="Notizen &amp; mündliche Vereinbarungen">📝 Notizen</button>
       <button class="action-btn primary" onclick="openAddEvent(null,null,null)">＋ Termin</button>
     </div>
   </div>
 </header>
+<div id="lehrerInfo" style="display:none;background:#fff8dc;border-left:4px solid #f1c40f;padding:10px 16px;margin:10px 16px 0;border-radius:6px;font-size:0.92rem"></div>
 
 <div id="searchResults" style="display:none;position:fixed;top:118px;right:16px;width:min(560px,92vw);max-height:64vh;overflow:auto;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.18);z-index:2000;padding:6px"></div>
 
-<div id="legend">
+<div id="legend" class="nur-team">
   <span class="legend-label">Gruppen:</span>
 </div>
 
@@ -631,7 +634,7 @@ button {
       </select>
       <div class="recurrence-hint" id="recurrenceHint"></div>
     </div>
-    <div class="form-row">
+    <div class="form-row nur-team">
       <div class="form-group">
         <label>Farbe</label>
         <input type="color" id="fColor" value="#3498db" style="height:38px;padding:3px 4px">
@@ -718,6 +721,34 @@ button {
 // ═══════════════════════════════════════════════════════════
 
 const ROOMS = ['Saal', 'Gemeinschaftsraum', 'Küche', 'Park'];
+
+// ── Eingeschränkte Zugänge (z.B. Lehrpersonen): sehen und bearbeiten nur ihre eigenen Termine ──
+// titel muss genau dem Termintitel entsprechen (auch in den Firestore-Regeln eingetragen).
+const LEHRER = {
+  'zsuzsanna@brunnmatt.ch': { titel: 'Zsuzsanna Falvai', raum: 'Saal', tage: [1, 2], start: '14:00', end: '18:00',
+                              farbe: '#f1c40f', info: 'Geigenunterricht – deine Termine im Saal (Montag und Dienstag)' },
+};
+const WOCHENTAGE = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+function lehrer() {
+  const u = window._fbAuth && window._fbAuth.currentUser;
+  return u ? (LEHRER[String(u.email || '').toLowerCase()] || null) : null;
+}
+function aktiveRaeume() { const l = lehrer(); return l ? [l.raum] : ROOMS; }
+function lehrerTagOk(dateStr) {
+  const l = lehrer(); if (!l || !dateStr) return true;
+  return l.tage.includes(parseDate(dateStr).getDay());
+}
+function lehrerTageText() { const l = lehrer(); return l ? l.tage.map(d => WOCHENTAGE[d]).join(' und ') : ''; }
+function applyLehrerUI() {
+  const l = lehrer();
+  document.querySelectorAll('.nur-team').forEach(el => { el.style.display = l ? 'none' : ''; });
+  const info = document.getElementById('lehrerInfo');
+  if (info) { info.style.display = l ? 'block' : 'none'; info.textContent = l ? l.info + ' · Einen Termin antippen, um ihn zu ändern oder abzusagen.' : ''; }
+  const t = document.getElementById('fTitle'), r = document.getElementById('fRoom');
+  if (t) t.readOnly = !!l;
+  if (r) r.disabled = !!l;
+  document.querySelectorAll('#fRecurrence option').forEach(o => { o.hidden = !!l && !['none','weekly'].includes(o.value); });
+}
 const ROOM_ICONS = { 'Saal': '🎭', 'Gemeinschaftsraum': '🤝', 'Küche': '🍳', 'Park': '🌳' };
 
 // Fixed group colours
@@ -1066,7 +1097,7 @@ function getEventsForCell(date, room) {
 
 function getAllEventsForDate(date) {
   const seen = new Set(), out = [];
-  for (const room of ROOMS)
+  for (const room of aktiveRaeume())
     for (const ev of getEventsForCell(date, room)) {
       const key = ev.id + '|' + room;
       if (!seen.has(key)) { seen.add(key); out.push({ ...ev, room }); }
@@ -1086,6 +1117,7 @@ function escHtml(s) {
 }
 
 function renderLegend() {
+  if (lehrer()) return;
   const colors = { ...GROUP_COLORS };
   customEvents.forEach(e => { colors[e.title] = colors[e.title] || e.color; });
   const el = document.getElementById('legend');
@@ -1466,7 +1498,7 @@ function renderWeek() {
   });
   html += '</div>';
 
-  for (const room of ROOMS) {
+  for (const room of aktiveRaeume()) {
     html += `<div class="week-room-row"><div class="room-label">${ROOM_ICONS[room]||''} ${room}</div>`;
     days.forEach((d,i) => {
       const isToday  = isoDate(d) === today;
@@ -1547,6 +1579,7 @@ function setView(v) {
   render();
 }
 function render() {
+  applyLehrerUI();
   renderLegend();
   currentView === 'week' ? renderWeek() : renderMonth();
 }
@@ -1596,6 +1629,8 @@ function updateRecurrenceHint() {
 
 function openAddEvent(dateStr, room, e) {
   if (e) e.stopPropagation();
+  const L = lehrer();
+  if (L && dateStr && !lehrerTagOk(dateStr)) { showToast(`Du kannst nur am ${lehrerTageText()} eintragen.`); return; }
   editingId = null;
   document.getElementById('modalTitle').textContent = 'Termin hinzufügen';
   document.getElementById('btnDelete').style.display = 'none';
@@ -1610,9 +1645,22 @@ function openAddEvent(dateStr, room, e) {
   document.getElementById('fColor').value    = '#3498db';
   document.getElementById('fNote').value     = '';
   document.getElementById('fPrice').value    = '';
+  if (L) {
+    document.getElementById('fTitle').value = L.titel;
+    document.getElementById('fRoom').value  = L.raum;
+    document.getElementById('fStart').value = L.start;
+    document.getElementById('fEnd').value   = L.end;
+    document.getElementById('fColor').value = (customEvents[0] && customEvents[0].color) || L.farbe;
+    if (!dateStr) {   // nächster erlaubter Tag
+      const d = new Date(); d.setHours(0,0,0,0);
+      while (!L.tage.includes(d.getDay())) d.setDate(d.getDate() + 1);
+      document.getElementById('fDate').value = isoDate(d);
+    }
+  }
   document.getElementById('modalOverlay').classList.add('open');
+  applyLehrerUI();
   updateRecurrenceHint();
-  setTimeout(() => document.getElementById('fTitle').focus(), 50);
+  if (!L) setTimeout(() => document.getElementById('fTitle').focus(), 50);
 }
 function openEditEvent(id, e) {
   if (e) e.stopPropagation();
@@ -1648,6 +1696,17 @@ function closeModal() { document.getElementById('modalOverlay').classList.remove
 function closeModalOnBg(e) { if (e.target.id === 'modalOverlay') closeModal(); }
 
 async function saveEvent() {
+  const L = lehrer();
+  if (L) {
+    document.getElementById('fTitle').value = L.titel;
+    document.getElementById('fRoom').value  = L.raum;
+    if (!lehrerTagOk(document.getElementById('fDate').value)) { showToast(`⚠️ Nur ${lehrerTageText()} möglich`); return; }
+    const rec = document.getElementById('fRecurrence').value;
+    if (!['none','weekly'].includes(rec)) document.getElementById('fRecurrence').value = 'weekly';
+    const old = editingId && customEvents.find(x => x.id === editingId);
+    document.getElementById('fPrice').value = (old && old.price) || '';
+    document.getElementById('fColor').value = (old && old.color) || (customEvents[0] && customEvents[0].color) || L.farbe;
+  }
   const title = document.getElementById('fTitle').value.trim() || 'Termin';
   const ev = {
     id:         editingId || ('c_' + Date.now()),
@@ -1791,6 +1850,7 @@ function openCtx(x, y, items) {
 }
 async function pasteEventAt(dateStr, room) {
   if (!copiedEvent) return;
+  if (lehrer() && (!lehrerTagOk(dateStr) || (room && room !== lehrer().raum))) { showToast(`Du kannst nur am ${lehrerTageText()} im ${lehrer().raum} eintragen.`); return; }
   const src = copiedEvent;
   const singleRoom = !src.room.includes(',');
   const ev = { ...src, id: 'c_' + Date.now(), date: dateStr, recurrence: 'none', exceptions: [], endDate: '' };
@@ -1858,6 +1918,17 @@ const FS_COLLECTION = 'belegung_events';
 
 async function loadEvents() {
   if (!window._fbDb) return;
+  const l = lehrer();
+  if (l) {
+    // Eingeschränkter Zugang: nur eigene Termine laden, nichts neu anlegen (kein Seeding)
+    try {
+      const q = window._fbQuery(window._fbCol(window._fbDb, FS_COLLECTION), window._fbWhere('title', '==', l.titel));
+      const snap = await window._fbGetDocs(q);
+      customEvents = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    } catch(e) { console.warn('Firestore loadEvents (Lehrer):', e); customEvents = []; showToast('⚠️ Termine konnten nicht geladen werden'); }
+    hiddenGroups = []; groupContacts = {};
+    return;
+  }
   try {
     // Check seed version doc
     const vSnap = await window._fbGetDocs(
@@ -1996,7 +2067,7 @@ async function persistEvent(ev) {
     try {
       await window._fbSetDoc(window._fbDoc(window._fbDb, FS_COLLECTION, ev.id), ev);
       return;
-    } catch(e) { console.warn('Firestore save:', e); }
+    } catch(e) { console.warn('Firestore save:', e); if (lehrer()) { showToast('⚠️ Speichern fehlgeschlagen – bitte Ivan melden'); return; } }
   }
   localStorage.setItem('belegung_v2', JSON.stringify(customEvents));
 }
@@ -2006,7 +2077,7 @@ async function removeEvent(id) {
     try {
       await window._fbDeleteDoc(window._fbDoc(window._fbDb, FS_COLLECTION, id));
       return;
-    } catch(e) { console.warn('Firestore delete:', e); }
+    } catch(e) { console.warn('Firestore delete:', e); if (lehrer()) { showToast('⚠️ Löschen fehlgeschlagen – bitte Ivan melden'); return; } }
   }
   localStorage.setItem('belegung_v2', JSON.stringify(customEvents));
 }

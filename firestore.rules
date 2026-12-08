@@ -1,0 +1,28 @@
+rules_version = '2';
+// Firestore-Regeln für den Belegungsplan Brunnmattstrasse 50
+// Einfügen in: Firebase-Konsole → Firestore Database → Regeln → «Veröffentlichen»
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function angemeldet() { return request.auth != null; }
+    // Eingeschränkte Zugänge (Lehrpersonen) – E-Mail klein geschrieben
+    function lehrer() { return angemeldet() && request.auth.token.email in ['zsuzsanna@brunnmatt.ch']; }
+    function team()   { return angemeldet() && !lehrer(); }
+
+    // Termine
+    match /belegung_events/{id} {
+      allow read:   if team() || (lehrer() && resource.data.title == 'Zsuzsanna Falvai');
+      allow create: if team() || (lehrer() && request.resource.data.title == 'Zsuzsanna Falvai'
+                                           && request.resource.data.room == 'Saal');
+      allow update: if team() || (lehrer() && resource.data.title == 'Zsuzsanna Falvai'
+                                           && request.resource.data.title == 'Zsuzsanna Falvai'
+                                           && request.resource.data.room == 'Saal');
+      allow delete: if team() || (lehrer() && resource.data.title == 'Zsuzsanna Falvai');
+    }
+
+    // Alles andere (Kontakte, Notizen, Einstellungen): nur das Team
+    match /{document=**} {
+      allow read, write: if team();
+    }
+  }
+}
